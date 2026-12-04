@@ -16,6 +16,10 @@
 
 </div>
 
+<p align="center">
+  <a href="https://wayfarer-world-travel.vercel.app/"><img src="docs/images/wayfarer-home.jpg" width="900" alt="Wayfarer home page: a cinematic alpine-lake hero with the headline 'Go somewhere that stays with you' and Discover, Journey Studio, Arrival and Journeys navigation" /></a>
+</p>
+
 ---
 
 ## Overview
