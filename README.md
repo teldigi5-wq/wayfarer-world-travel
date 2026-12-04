@@ -151,6 +151,10 @@ WAYFARER_TRAVEL_ENABLED=true
 
 No accounts, analytics, server database or trackers. Saved trips stay in this browser's local storage (up to 20) and can be cleared. No passport data is requested. External searches send only destination, origin, dates and party size to the provider you choose. `vercel.json` applies a CSP and security headers.
 
+## License
+
+Source code: [MIT](LICENSE) © 2026 Poojana Kaveesh Sellahewa. Datasets keep their own licenses, listed under [Sources and licenses](#sources-and-licenses) (for example, adaptations of the countries data in `data.json` remain under ODbL 1.0).
+
 ---
 
 Built by [Poojana Kaveesh Sellahewa](https://poojana-portfolio.vercel.app/)
