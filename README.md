@@ -1,122 +1,156 @@
+<div align="center">
+
 # Wayfarer
 
-**Website:** https://wayfarer-world-travel.vercel.app/  
-**GitHub repository:** https://github.com/teldigi5-wq/wayfarer-world-travel  
-**Latest integration review:** https://github.com/teldigi5-wq/wayfarer-world-travel/pull/5
+### A worldwide travel planner that never invents a price
 
-> Wayfarer brings **Discover → AI Journey Studio → Arrival Companion → My Journeys** into one premium, accessible travel-planning experience. The main domain points to Production; feature-branch changes are released only after Preview verification. Airline/hotel searches are indicative provider research, not guaranteed booking inventory.
+**Discover → AI Journey Studio → Arrival Companion → My Journeys**
 
-### Design system and accessibility
+[![Checks](https://github.com/teldigi5-wq/wayfarer-world-travel/actions/workflows/checks.yml/badge.svg)](https://github.com/teldigi5-wq/wayfarer-world-travel/actions/workflows/checks.yml)
+![Node](https://img.shields.io/badge/Node.js-24-339933?logo=nodedotjs&logoColor=white)
+![Vanilla JS](https://img.shields.io/badge/frontend-vanilla_ES_modules-F7DF1E?logo=javascript&logoColor=black)
+![Vercel](https://img.shields.io/badge/deployed_on-Vercel-000000?logo=vercel&logoColor=white)
+![Cost](https://img.shields.io/badge/baseline_cost-%240-success)
 
-- **Legibility before decoration:** dark evergreen interactive cards (`#12362D`, `#194237`), warm ivory text (`#FAF6EB`), calm green secondary text (`#C4D5CA`), and restrained brass accents (`#E8C992`). The functional panel pairs pass WCAG AA contrast checks.
-- Serif typography is reserved for major editorial headings. Real itinerary, fares, checklists, search controls and verification caveats use comfortably sized sans-serif text.
-- The Arrival and My Journeys screens load `legibility-system.css` last. It replaces the earlier low-contrast white panels without changing application behavior, offers or stored trips.
-- Responsive cards, visible focus indicators, minimum-height interactive targets and reduced-motion preferences remain part of the release checklist.
-- **Data transparency:** local checklists and saved journeys are browser-only; real-time flight tickets, hotel availability, visa clearance, menus and transit schedules are never invented.
+**[Live site](https://wayfarer-world-travel.vercel.app/)** · [Architecture](#architecture) · [Getting started](#getting-started) · [Challenges](#engineering-challenges-and-how-we-solved-them) · [Roadmap](#roadmap)
 
+</div>
 
-> **Premium Wayfarer is deployed to Production.** The current main website uses the recovered cinematic design, Journey Studio, Arrival Companion and My Journeys as its default frontend. The earlier static homepage is archived at `legacy/world-travel-original-home.html`; preserved APIs, `n8n/` workflows and tests remain in this consolidated repository. See [PREMIUM_INTEGRATION.md](PREMIUM_INTEGRATION.md) for historical integration notes and CSP decisions. **Production does not currently have Groq/SerpApi credentials configured**, so credential-gated AI and live fare searches remain unavailable to visitors; never claim confirmed tickets, hotel rooms or live transport prices.
+---
 
+## Overview
 
-> **Optional flight + hotel research is implemented but gated.** The retired Amadeus Self-Service adapter was replaced by server-only **SerpApi Google Flights and Google Hotels searches**, requiring private credentials, beta protection and cost/rate limiting before public activation. No Production SerpApi credential is currently configured. Search indications may be cached and **do not guarantee ticket seats, hotel rooms, bookings or final checkout prices**. Food and transport price feeds are not connected.
+Wayfarer is a premium, accessible travel-planning experience with a **free static baseline** and optional, credential-gated provider integrations. The public site never needs a paid API, and real-time fares, hotel availability, visas, menus and transit schedules are **never invented**.
 
-> **Optional Groq/n8n AI beta (disabled by default).** Three model-backed n8n agents can propose destination guidance, flights/stays research and itineraries. They do not generate authoritative provider prices. See [n8n/README.md](n8n/README.md) for connection instructions.
+| Experience | What it does |
+|---|---|
+| **Discover** | 250 countries and territories with autocomplete, sourced city points and landmarks, and an airport catalogue covering 233 country codes |
+| **AI Journey Studio** | Six local, deterministic assistants coordinate destination data, flight handoff, nearby hotel discovery and budgets |
+| **Arrival Companion** | Practical arrival checklists and journeys |
+| **My Journeys** | Up to 20 trips saved locally in the browser, with no account and no server database |
+| **Travel prices (private beta)** | Server-only SerpApi Google Flights and Hotels searches, off by default |
+| **AI beta (disabled by default)** | Three Groq-backed n8n agents for guidance. They never produce authoritative prices. |
 
-A worldwide travel-planning experience with a free static research baseline and optional credential-gated provider integrations; the public site must not require paid API usage. Six local deterministic assistants coordinate destination data, flight handoff, nearby hotel discovery, itinerary scheduling, budget allocation and safety checklists. These are rule-based planning agents, not LLM inference. No checkout or booking integration is claimed.
+## Architecture
 
-## MVP scope
+```mermaid
+flowchart LR
+    subgraph Browser["Browser (static, no build step)"]
+        UI[index.html + ES modules<br/>planner · app · motion · experience layer]
+        LS[(localStorage<br/>saved journeys)]
+        DATA[data.json · airports<br/>sourced, licensed datasets]
+    end
 
-250 countries and territories; country selection and city/area input; 16 sourced city points; 13 sourced landmarks; a 1,000-airport sample across 233 country codes; date and group validation; customizable ground budget allocation; airport/landmark hotel searches; outbound maps and transit directions; itinerary and text export; local bookmarks; official entry/advisory research links. Slow style spaces landmarks across days. Arrival day is reserved for settling in.
+    subgraph Vercel["Vercel"]
+        STATIC[Reviewed public assets only<br/>stage-public-assets.mjs]
+        API[Serverless API<br/>explore · intelligence · travel-offers · ai-plan]
+    end
 
-Detailed local data is limited. Unknown cities receive flexible research slots and external map discovery. Hotel inventory, hotel ranking against real properties, live fares, visas, schedules, route optimization and market-price estimates are **not integrated**. Nearby airport is nearest in the bundled sample for a verified city point, not necessarily the best arrival airport. Straight-line distance is not travel distance. Country-center points are never used as capital or hotel coordinates.
+    SERP[[SerpApi<br/>Google Flights / Hotels]]
+    N8N[[n8n + Groq agents]]
+    OSM[[OpenStreetMap / Google Maps<br/>outbound links]]
+    GH[[GitHub Actions<br/>daily OurAirports refresh]]
 
-## Worldwide search and freshness model
+    UI --> DATA
+    UI --> LS
+    UI -->|beta token| API
+    STATIC --> UI
+    API -->|bounded stream · no redirects| SERP
+    API -->|bounded stream · no redirects| N8N
+    UI --> OSM
+    GH -->|PR with refreshed airports| DATA
+```
 
-**Country autocomplete:** the planner retains 250 countries and territories from its bundled sourced country directory. Matching country names appear as keyboard-selectable suggestions while typing; the full country menu remains available. Detailed city landmarks are still curated rather than claiming every town in every country has verified attractions.
+**Data freshness model.** Static reference data (countries, landmarks, airports) is versioned with the repository and refreshed daily from public-domain OurAirports through a PR. Live prices are fetched **on demand only**, each tagged with a check timestamp and supplier mode, and are explicitly labelled `not_connected`, `needs_details`, `search_results`, `no_results`, `quota_exceeded` or `unavailable`.
 
-**Airport selection:** a departure-airport search and a destination-country-specific arrival-airport selector expose IATA-coded airports from the best available local reference catalog. Until `airports-index.json` is generated and published, the site falls back to its bundled **1,000-airport sample**. An airport record is an informational reference, **not** proof of commercial passenger service, routes, immigration facilities or seats.
+## Tech stack
 
-**Daily public-data refresh:** `.github/workflows/daily-airports.yml` checks the public-domain [OurAirports airport CSV](https://ourairports.com/data/) each day. The script `scripts/refresh-airports.mjs` validates the data, compacts IATA-coded airports, checks for changes and opens a **human-reviewable PR** to update `airports-index.json` (requires GitHub Actions write/PR permissions and a working scheduled runner). It never bypasses protected `main`. Daily retrieval alone is not a guarantee that reference data has been merged/published or that airline schedules are current.
+| Area | Technology |
+|---|---|
+| Frontend | Vanilla HTML, CSS and ES modules, with a WCAG AA-checked design system |
+| API | Vercel serverless functions (Node.js 24) |
+| Data | ODbL country database, Wikidata (CC0) coordinates, OurAirports (public domain) |
+| Integrations | SerpApi (Google Flights and Hotels), n8n + Groq (optional) |
+| Quality | `node:test`, Lighthouse CI baselines, responsive browser end-to-end tests, an API benchmark suite |
+| Delivery | GitHub Actions, Vercel, with an exact-deployment HTTP exposure gate |
 
-**Live travel search is on-demand, not a daily global cache.** After the traveler chooses origin/destination airports and dates, a server-only supplier call can return offers if an approved production supplier is connected. Each result carries a checked timestamp, supplier mode, real quoted currency and availability disclaimer. Even an offer searched seconds ago can change at checkout. The site cannot obtain daily fares, hotel rates, restaurant menus or transit prices for every worldwide combination without appropriate licensed coverage, quotas and funding.
+## Getting started
 
-**Budget separation:** group `budget` is the ground budget; optional `flightBudget` is a separate round-trip airfare ceiling. Provider-reported flight offers are assessed against `flightBudget`, and hotel offers against 40% of the ground budget. Comparisons are only made when supplier quote currency is USD; a non-USD quote is marked **currency not comparable** until a trustworthy FX source is integrated. An offer priced over a limit is displayed as over-budget, not represented as affordable or reserved. All allocations are planning targets and may not match actual market prices.
+Requires **Node.js 24**. No package install, API key or build step is needed for the baseline planner.
 
-**Not yet complete:** destination-wide real-time food and public-transport pricing, guaranteed ticket inventory, verified daily flight timetable changes, multi-room hotel shopping and a unified AI plan recomputed from final repriced offers all require additional authenticated providers and tests. Never call the current beta a finished end-to-end booking product.
+```sh
+npm start            # http://127.0.0.1:4173
+npm run check        # syntax check across modules
+npm test             # unit and data-integrity tests
+npm run build        # stage reviewed public assets only
+```
 
-## SerpApi Google Travel search — private gated beta
+Serve the files over HTTP. Opening `index.html` directly does not support the data request. `server.mjs` is a local preview helper, not a production server.
 
-The optional **Travel prices & availability** panel calls `POST /api/travel-offers`, secured by `WAYFARER_AI_BETA_TOKEN`. A backend-only `SERPAPI_API_KEY` queries the documented Google Flights and Google Hotels APIs through SerpApi. **Neither API key is sent to the browser, README, logs or Groq.** An AI-generated suggestion is never converted into a supplier quote.
-
-| Category | Data retrieved | Important limitations |
-|---|---|---|
-| Flight search | Selected origin/arrival IATA codes; outbound/return dates; adult count; economy; indicative USD fare and outbound flight segments | Google Flights round-trip search prices are **indicative per adult**; a return itinerary normally requires an additional `departure_token` request. The UI multiplies by adult count only as a **group budget estimate**. No live seat count or guaranteed checkout price. |
-| Hotel search | Google Hotels destination/date query, named properties with `total_rate.extracted_lowest` and search price in USD | Only results with explicit **total-rate** pricing are shown. One shared room with 1–2 adults is assumed; taxes, fees, bed configuration, cancellation and room availability require provider verification. |
-| Food | External restaurant/menu research link | Real-time worldwide menu pricing unavailable; **not connected**. |
-| Transportation | External transit research link | Real-time fares, schedules and operating status unavailable; **not connected**. |
-
-### Set up on Vercel Preview only
+### Optional: travel-price beta (Vercel Preview only)
 
 ```env
-SERPAPI_API_KEY=<copy into Vercel Sensitive environment variable>
-WAYFARER_AI_BETA_TOKEN=<unique random private beta access code>
+SERPAPI_API_KEY=<Vercel Sensitive variable>
+WAYFARER_AI_BETA_TOKEN=<unique random beta access code>
 WAYFARER_TRAVEL_ENABLED=true
 ```
 
-Select **Preview** for each variable. The browser requests the private beta access code to call the route; **never** enter SerpApi or Groq provider keys in the browser. `WAYFARER_TRAVEL_ENABLED` defaults off, so merely saving `SERPAPI_API_KEY` does not activate API calls. Vercel env changes apply to new deployments, not old ones.
+`WAYFARER_TRAVEL_ENABLED` defaults to off. Each click makes at most two SerpApi calls (one for flights, one for hotels), and provider keys never reach the browser. See [`n8n/README.md`](n8n/README.md) for the AI beta.
 
-The route makes **up to two SerpApi API calls per user click** (one flights, one hotels); it does not query every worldwide route automatically. **SerpApi charges/counts searches against its plan allowance**. The free plan and its quota may change, so check your dashboard, avoid public exposure and rotate compromised keys. This beta has no durable multi-instance rate limiter, per-user accounts or monthly hard cap beyond provider enforcement; the shared beta code alone is not sufficient for an open public launch.
+## Engineering challenges and how we solved them
 
-States are explicit: `not_connected`, `needs_details`, `search_results`, `no_results`, `quota_exceeded` and `unavailable`. `no_results` **does not imply sold out**. Search time is recorded; SerpApi itself may return cached results. No server booking, payments, tickets or reservations are made. Never call a search price verified available inventory. Google Flights will normally need another search to choose the return and booking options; this first beta avoids that extra quota use.
+| # | Challenge | How we solved it |
+|---|---|---|
+| 1 | **Project source was publicly downloadable from the deployed site** (README, internal modules, tests) | The deploy now publishes **only a reviewed manifest of browser assets** (`static-asset-manifest.mjs`), enforced by a denylist and a test that fails if any internal file is exposed. A production HTTP exposure audit checks the live site. |
+| 2 | **A staging deploy unexpectedly took a production domain** | Unsafe staging was frozen immediately (hotfix #101). Staged deployments now verify their identity and alias isolation, CLI token identity is fail-closed, and aliases are audited even after a failed staging attempt. |
+| 3 | **Third-party APIs as an attack surface:** unbounded bodies, redirects, malformed coordinates | Every provider call has bounded streamed responses and **forbids redirects**. Coordinates and source links are validated, and upstream errors are sanitised before reaching the client. |
+| 4 | **Anonymous API abuse and cost exposure** | Public discovery and intelligence traffic is bounded and rate-limited **before** any external call. Travel search requires a beta token and an explicit enable flag. |
+| 5 | **The Vercel edge cached failures** | Rejected requests and provider failures are marked non-cacheable. |
+| 6 | **Slow mobile start and heavy hero imagery** | A fidelity-checked WebP hero with JPEG fallback, cached locale display names, and Lighthouse CI baselines for mobile, tablet and desktop that surface long tasks. |
+| 7 | **Low-contrast "premium" panels** | A dedicated `legibility-system.css` with WCAG AA colour pairs and correct heading semantics, plus visible focus states and reduced-motion support. |
+| 8 | **Retired supplier API** (Amadeus Self-Service) | Replaced with a server-only SerpApi adapter behind the same honest result-state contract. |
 
-The group **ground budget** covers lodging, meals, local transit, attractions and contingency. **International flights are excluded**, and the optional **group flight budget** is separate. Flight quote prices are multiplied by adult count only as an **indicative group sum** before comparing with flight budget. Hotel total search prices compare to the provisional 40% accommodation allocation. Group travelers are currently treated as adults for search; child ages, accessibility, multi-room occupancy, seat classes, baggage, local currency and late checkout require a later product flow.
+## Branches and development workflow
 
-### Deployment and verification gates
+| Prefix | Purpose |
+|---|---|
+| `main` | Production. Merges require the `checks` workflow, and changes are verified on Preview first. |
+| `feat/*` | New experiences and integrations |
+| `fix/*`, `hotfix/*` | Bug fixes, including the release freeze |
+| `security/*` | API bounding, source-exposure and deployment-identity gates |
+| `perf/*`, `test/*` | Lighthouse, benchmarks and responsive end-to-end tests |
+| `automation/*`, `chore/*`, `docs/*`, `release/*` | Airport refresh bot, maintenance, documentation, releases |
 
-Run `npm run check && npm test`. Before deploying the PR to preview, configure all three Preview-only variables, verify exact branch targeting, ensure the Vercel integration can access the owner's scope, confirm source permissions and test the selected IATA route with **one limited live test**. Test budget labels, empty results, 429/quota errors and stale supplier results. **Production is not enabled or approved; main remains protected.**
+## Roadmap
 
-Official integration references: [SerpApi Google Flights API](https://serpapi.com/google-flights-api), [SerpApi Google Hotels API](https://serpapi.com/google-hotels-api), [SerpApi pricing](https://serpapi.com/pricing).
+**Done**
+- [x] Premium cinematic frontend deployed to production
+- [x] 250-country planner, airport catalogue with daily refresh, six deterministic assistants
+- [x] SerpApi flight and hotel beta with honest result states
+- [x] Source-exposure lockdown and deployment-identity gates
+- [x] Lighthouse, API benchmark and responsive end-to-end suites
 
-## Run and test
+**Next**
+- [ ] Generate and publish the full `airports-index.json`
+- [ ] Multi-room hotel shopping and a unified AI plan recomputed from final repriced offers
+- [ ] Destination-wide food and public-transport pricing from authenticated providers
 
-Install Node.js 20+ from its official distribution. No package install, API key, environment variable, card or build dependency is needed.
-
-```sh
-npm start
-# http://127.0.0.1:4173
-npm run check
-npm test
-```
-
-Serve the static files over HTTP; direct file opening does not support the data request. `server.mjs` is a local preview helper, not a production server. Tests cover dates, limits, budget math, encoding, proximity calculations, agent orchestration, sourced dataset integrity and security policy. Browser verification records should accompany each release; automated tests do not prove complete accessibility.
-
-## Deployment and PR workflow
-
-Create a **separate** GitHub repository, initialize main with this README, commit implementation on `feat/travel-mvp`, open a PR, and run Checks. Require `functionality-data-security` before merging, block force pushes and deletion, and require PRs with resolved conversations. Set required approving reviews to zero for a solo owner or one if a reviewer is available. Public GitHub repositories support free Actions and branch protection; private repository feature availability varies. No paid upgrade is authorized.
-
-Import only this repository into a new Vercel project. Framework: Other; build and install commands empty; output directory `.`. `vercel.json` adds CSP and security headers. Production may also be deployed from tested static files through the authorized connector. Avoid production auto-deploy on untested branches. Never add secrets to this client-only repository.
-
-## $0 baseline guardrails and optional beta costs
-
-- The **baseline static planner** requires no paid AI, functions, storage, geocoding, tiles, analytics, premium fonts, images, domains or affiliate integrations. The disabled optional serverless beta needs owner-provided credentials and hosting. CSS illustration and system fonts load locally. Runtime data requests go only to the site's own bundled JSON.
-- Vercel Hobby is free for **personal, non-commercial** projects. Official docs checked October 11, 2026 list 100 GB fast transfer/month, 10 GB origin transfer/month, 1 million CDN requests/month and 100 deployments/day. Usage limits are shared with other projects in the account; don't assume unused allowance. Exhausted free resources generally pause. Never upgrade, start Pro trials or add a payment card to run this MVP. See https://vercel.com/docs/plans/hobby and https://vercel.com/docs/limits . Commercial use requires a separately verified free host that permits it.
-- The baseline local planner has no third-party runtime API quotas. The optional provider beta does have provider and function quotas. The static dataset is cached for one day. Country/city searches and six assistants run on demand in the browser. No public Nominatim, Overpass or OSM tile service is queried.
-- Public GitHub standard Actions runners are free for public repositories; this workflow has no third-party dependencies, a five-minute timeout, and minimal read permissions. Private repository minutes/storage can be chargeable; keep within verified account limits or use local checks.
-- External travel providers may charge for travel bookings. The development budget is separate from the traveler's budget. Booking prices are checked on their sites, never fabricated here.
+**Later**
+- [ ] Optional accounts with encrypted cloud sync for journeys
+- [ ] Booking partner integrations with clear affiliate disclosure
 
 ## Sources and licenses
 
-- Country database: https://github.com/mledoze/countries , ODbL 1.0: https://opendatacommons.org/licenses/odbl/1-0/ . `data.json` country database adaptations remain under ODbL; preserve source attribution and share-alike licensing when redistributing that database. Names/boundaries follow source conventions; they are not a geopolitical position.
-- City/landmark coordinate facts: Wikimedia REST page summaries; individual source URLs and Wikidata IDs are retained in `data.json`. Wikidata structured facts are CC0: https://www.wikidata.org/wiki/Wikidata:Licensing . No Wikipedia prose, photos or descriptions were copied. Coordinates are approximate and downloaded October 11, 2026. Source entries identify coverage gaps.
-- Airports: https://ourairports.com/data/ and official mirror https://github.com/davidmegginson/ourairports-data . OurAirports data is public domain, community-maintained, and has no accuracy warranty. The source's scheduled-service flag is historical data, not verified operating status.
-- Maps: outbound https://www.openstreetmap.org/ with https://www.openstreetmap.org/copyright attribution and official Google Maps URLs: https://developers.google.com/maps/documentation/urls/get-started . Map-provider terms apply externally. No geocoding API or tiles are hosted.
-- The deployed baseline uses Google Flights handoff and Booking.com links; dates/party may not prepopulate correctly. The unmerged SerpApi draft beta can query live Google Travel **search results** via a backend key, with possible cached results; it cannot establish actual seat/room availability. Restaurant menus and transit fares remain unconnected.
-- Practical requirements: https://www.iata.org/en/travel-centre/ , destination immigration/embassy research, and https://www.gov.uk/foreign-travel-advice (UK-oriented). Passport nationality, transit, residency and purpose matter. Checklist outputs are not legal/medical advice or independently verified eligibility decisions.
+- **Countries:** [mledoze/countries](https://github.com/mledoze/countries), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Adaptations in `data.json` remain under ODbL.
+- **City and landmark coordinates:** Wikimedia REST summaries and Wikidata IDs ([CC0](https://www.wikidata.org/wiki/Wikidata:Licensing)). No Wikipedia prose or photos are copied.
+- **Airports:** [OurAirports](https://ourairports.com/data/) (public domain, no accuracy warranty).
+- **Maps:** outbound [OpenStreetMap](https://www.openstreetmap.org/copyright) and Google Maps URLs only. No tiles or geocoding are hosted.
+- **Travel requirements:** links to [IATA Travel Centre](https://www.iata.org/en/travel-centre/) and official advice. The checklists are not legal or medical advice.
 
 ## Privacy and security
 
-No account, analytics, server database or trackers. Saved trips live in this browser's local storage (up to 20), with clear and remove controls; shared-device users can read them. No passport data is requested. External searches transmit the destination/origin/dates/party in outbound links when clicked; these providers use their own policies. All user-visible values are assigned with textContent and fixed HTTPS provider URLs use encoded queries. CSP limits code, styles and requests to self, disables frames/objects, and sends a restrictive referrer policy. Local storage failures fall back to export.
+No accounts, analytics, server database or trackers. Saved trips stay in this browser's local storage (up to 20) and can be cleared. No passport data is requested. External searches send only destination, origin, dates and party size to the provider you choose. `vercel.json` applies a CSP and security headers.
 
-## Maintenance
+---
 
-Refresh data manually only when needed; preserve licenses, provenance and retrieval dates. Respect Wikimedia throttling and stop on 429. Do not silently introduce a geocoder or paid inference. Add destination sources and meaningful tests, create a PR, check the exact commit and browser behavior, then release. Real-time requirements, schedules, weather and availability always need external confirmation.
+Built by [Poojana Kaveesh Sellahewa](https://poojana-portfolio.vercel.app/)
